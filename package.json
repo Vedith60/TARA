@@ -12,8 +12,7 @@
     "js-yaml": "^4.1.0"
   },
   "devDependencies": {
-    "live-server": "^1.2.2",
-    "@netlify/plugin-functions-core": "^1.0.0"
+    "live-server": "^1.2.2"
   },
   "keywords": [
     "ecommerce",
