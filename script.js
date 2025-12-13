@@ -65,6 +65,7 @@ if (navToggle && mobileNav) {
 const pageType = rootEl.getAttribute('data-page');
 
 // Global products data (local copy)
+// This data is populated from products.js which is generated from CMS data (_data/products/*.md)
 let productsData = [];
 
 // Listen for data ready event (ATTACH FIRST)
@@ -82,13 +83,12 @@ document.addEventListener('productsDataLoaded', function (e) {
 
 // Helper function to initialize products data
 function initProductsData() {
-  if (Array.isArray(window.TARA_PRODUCTS) && window.TARA_PRODUCTS.length > 0) {
-    productsData = window.TARA_PRODUCTS;
-    onDataLoaded();
-  } else if (Array.isArray(window.productsData) && window.productsData.length > 0) {
+  // Check if productsData is already available globally
+  if (Array.isArray(window.productsData) && window.productsData.length > 0) {
     productsData = window.productsData;
     onDataLoaded();
   } else {
+    // If not available, poll for it
     setTimeout(initProductsData, 100);
   }
 }
@@ -270,21 +270,11 @@ function initProductsPage() {
         <button class="wishlist-btn" type="button">
           <i class="fa-regular fa-heart"></i>
         </button>
-        <div class="product-thumb"
-             style="background-image:url('${p.image}'); background-size:cover; background-position:center;">
-        </div>
+        <div class="product-thumb" data-bg="${p.image}"></div>
         <h3>${p.name}</h3>
-        <p class="product-meta small">${p.category} • ${p.type}</p>
-        <p class="product-desc small">${desc}</p>
-        ${
-          features.length
-            ? `<ul class="product-features small">
-                 ${featuresHtml}
-               </ul>`
-            : ''
-        }
+        <p class="product-meta">${p.meta}</p>
         <p class="small muted">
-          <span>${inStockBadge}</span> • <span>${p.rating.toFixed(1)}★</span>
+          <span>${p.type}</span> • <span>${inStockBadge}</span> • <span>${p.rating.toFixed(1)}★</span>
         </p>
         <div class="product-bottom">
           <div>
@@ -328,6 +318,9 @@ function initProductsPage() {
         window.open(whatsappUrl, '_blank');
       });
     });
+    
+    // Re-initialize lazy loading after rendering products
+    setTimeout(lazyLoadImages, 100);
   }
 
   // Filter events
@@ -352,7 +345,7 @@ function initProductsPage() {
       brandFilter.value = '';
       priceFilter.value = '120000';
       ratingFilter.value = '';
-      inStockFilter.checked = true;
+      inStockFilter.checked = false;
       typeFilter.value = '';
       if (productSearch) productSearch.value = '';
       renderProducts();
@@ -487,24 +480,26 @@ function initProductDetailPage() {
     });
   }
 
-  // Photo gallery
-  if (mainImage && thumbnailsContainer && Array.isArray(product.images) && product.images.length) {
-    mainImage.src = product.images[0];
+  // Photo gallery functionality
+  if (mainImage && thumbnailsContainer && product.images) {
+    // Set the main image with lazy loading
+    mainImage.dataset.src = product.images[0];
     mainImage.alt = product.name;
-
+    mainImage.classList.add('lazy');
+    
+    // Create thumbnails
     thumbnailsContainer.innerHTML = '';
     product.images.forEach((imgSrc, index) => {
       const thumb = document.createElement('div');
-      thumb.className = `size-10 rounded-md cursor-pointer border-2 ${
-        index === 0 ? 'border-white' : 'border-transparent'
-      } bg-cover bg-center`;
-      thumb.style.backgroundImage = `url('${imgSrc}')`;
+      thumb.className = `size-10 rounded-md cursor-pointer border-2 ${index === 0 ? 'border-white' : 'border-transparent'} bg-cover bg-center lazy-bg`;
+      thumb.dataset.bg = imgSrc;
       thumb.addEventListener('click', () => {
-        mainImage.src = imgSrc;
+        mainImage.dataset.src = imgSrc;
+        // Reset image to trigger lazy loading
+        mainImage.src = '';
+        // Update active thumbnail
         document.querySelectorAll('#thumbnailsContainer div').forEach((t, i) => {
-          t.className = `size-10 rounded-md cursor-pointer border-2 ${
-            i === index ? 'border-white' : 'border-transparent'
-          } bg-cover bg-center`;
+          t.className = `size-10 rounded-md cursor-pointer border-2 ${i === index ? 'border-white' : 'border-transparent'} bg-cover bg-center lazy-bg`;
         });
       });
       thumbnailsContainer.appendChild(thumb);
@@ -600,9 +595,7 @@ function initProductDetailPage() {
         <button class="wishlist-btn" type="button">
           <i class="fa-regular fa-heart"></i>
         </button>
-        <div class="product-thumb"
-             style="background-image:url('${p.image}'); background-size:cover; background-position:center;">
-        </div>
+        <div class="product-thumb" data-bg="${p.image}"></div>
         <h3>${p.name}</h3>
         <p class="product-meta">${p.meta || ''}</p>
         <div class="product-bottom">
@@ -631,7 +624,14 @@ function initProductDetailPage() {
         product.price
       )}\n- Specifications: ${
         product.meta
-      }\n\nMy contact details:\n- Name: [Please enter your name]\n- Phone: [Please enter your phone number]\n- Email: [Please enter your email]\n\nPlease let me know the availability and next steps for the purchase.`;
+      }
+
+My contact details:
+- Name: [Please enter your name]
+- Phone: [Please enter your phone number]
+- Email: [Please enter your email]
+
+Please let me know the availability and next steps for the purchase.`;
 
       const encodedMessage = encodeURIComponent(message);
       const whatsappUrl = `https://wa.me/919912464656?text=${encodedMessage}`;
@@ -639,72 +639,6 @@ function initProductDetailPage() {
     });
   }
 
-  // Review submission functionality
-  const reviewForm = document.getElementById('reviewForm');
-  const ratingStars = document.getElementById('ratingStars');
-  const reviewRating = document.getElementById('reviewRating');
-
-  if (ratingStars) {
-    const stars = ratingStars.querySelectorAll('.star');
-
-    stars.forEach((star) => {
-      star.addEventListener('click', () => {
-        const rating = parseInt(star.getAttribute('data-rating'), 10);
-
-        stars.forEach((s) => {
-          const starRating = parseInt(s.getAttribute('data-rating'), 10);
-          s.style.fontVariationSettings =
-            starRating <= rating ? "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" : "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24";
-        });
-
-        if (reviewRating) {
-          reviewRating.value = rating;
-        }
-      });
-    });
-  }
-
-  if (reviewForm) {
-    reviewForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-
-      const reviewerName = document.getElementById('reviewerName').value;
-      const rating = parseInt(reviewRating.value, 10);
-      const reviewText = document.getElementById('reviewText').value;
-
-      if (!reviewerName || !rating || rating === 0 || !reviewText) {
-        alert('Please fill in all fields and select a rating.');
-        return;
-      }
-
-      const newReview = {
-        id: Date.now(),
-        userName: reviewerName,
-        rating: rating,
-        date: new Date().toISOString().split('T')[0],
-        comment: reviewText
-      };
-
-      if (!Array.isArray(product.reviews)) {
-        product.reviews = [];
-      }
-      product.reviews.push(newReview);
-
-      const totalRating = product.reviews.reduce((sum, review) => sum + review.rating, 0);
-      product.rating = totalRating / product.reviews.length;
-
-      reviewForm.reset();
-      if (ratingStars) {
-        const stars = ratingStars.querySelectorAll('.star');
-        stars.forEach((s) => {
-          s.style.fontVariationSettings = "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24";
-        });
-      }
-
-      renderReviews();
-      alert('Thank you for your review!');
-    });
-  }
 }
 
 // ---------------- Home Page ----------------
@@ -766,4 +700,94 @@ if (pageType === 'contact') {
       window.open(whatsappUrl, '_blank');
     });
   }
+}
+
+// Register service worker for caching
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('Service Worker registered with scope:', registration.scope);
+      })
+      .catch((error) => {
+        console.log('Service Worker registration failed:', error);
+      });
+  });
+}
+
+// Preload critical images function
+function preloadCriticalImages() {
+  // Preload logo and hero images
+  const criticalImages = [
+    // Add paths to critical images that should load immediately
+  ];
+  
+  criticalImages.forEach(src => {
+    const img = new Image();
+    img.src = src;
+  });
+}
+
+// Call preload function
+preloadCriticalImages();
+
+// Lazy loading utility function
+function lazyLoadImages() {
+  // Check if Intersection Observer is supported
+  if ('IntersectionObserver' in window) {
+    const imageObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const element = entry.target;
+          
+          // Handle regular images
+          if (element.tagName === 'IMG' && element.dataset.src) {
+            element.src = element.dataset.src;
+            element.removeAttribute('data-src');
+            element.classList.add('loaded');
+          }
+          // Handle background images
+          else if (element.dataset.bg) {
+            element.style.backgroundImage = `url('${element.dataset.bg}')`;
+            element.removeAttribute('data-bg');
+            element.classList.add('loaded');
+          }
+          
+          observer.unobserve(element);
+        }
+      });
+    }, {
+      rootMargin: '50px 0px' // Load images 50px before they come into view
+    });
+
+    // Observe all images with data-src attribute
+    document.querySelectorAll('img[data-src]').forEach(img => {
+      imageObserver.observe(img);
+    });
+    
+    // Observe all elements with data-bg attribute
+    document.querySelectorAll('[data-bg]').forEach(el => {
+      imageObserver.observe(el);
+    });
+  } else {
+    // Fallback for browsers that don't support Intersection Observer
+    document.querySelectorAll('img[data-src]').forEach(img => {
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
+      img.classList.add('loaded');
+    });
+    
+    document.querySelectorAll('[data-bg]').forEach(el => {
+      el.style.backgroundImage = `url('${el.dataset.bg}')`;
+      el.removeAttribute('data-bg');
+      el.classList.add('loaded');
+    });
+  }
+}
+
+// Call lazy loading after DOM content is loaded
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', lazyLoadImages);
+} else {
+  lazyLoadImages();
 }

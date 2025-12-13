@@ -1339,6 +1339,30 @@ body.dark-theme .faq-item {
   margin-bottom: 0.15rem;
 }
 
+/* Lazy loading image styles */
+img.lazy {
+  opacity: 0;
+  transition: opacity 0.3s ease-in-out;
+}
+
+img.lazy.loaded {
+  opacity: 1;
+}
+
+.lazy-bg {
+  background-color: #f0f0f0;
+  transition: background-image 0.3s ease-in-out;
+}
+
+.lazy-bg.loaded {
+  /* Background image is set via JavaScript */
+}
+
+.product-thumb {
+  background-size: cover;
+  background-position: center;
+  transition: opacity 0.3s ease-in-out;
+}
 
 /*  */
 .category-list li.active {

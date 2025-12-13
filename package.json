@@ -1,0 +1,24 @@
+{
+  "name": "tara-computers",
+  "version": "1.0.0",
+  "description": "Tara Computers e-commerce website",
+  "main": "index.html",
+  "scripts": {
+    "build": "node scripts/convert-data.js",
+    "dev": "node scripts/convert-data.js && live-server",
+    "migrate": "node scripts/migrate-existing-data.js"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "live-server": "^1.2.2"
+  },
+  "keywords": [
+    "ecommerce",
+    "netlify-cms",
+    "static-site"
+  ],
+  "author": "Tara Computers",
+  "license": "MIT"
+}
